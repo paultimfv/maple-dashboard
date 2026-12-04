@@ -151,7 +151,7 @@ d6: {
     { id: "wal", x: 50, y: 446, w: 310, h: 52, t: "Wallet 0x99f0…a9ca", sub: ["Receives each buyback (Jun–Aug matched)"], kind: "infra" },
     { id: "ssf", x: 50, y: 548, w: 310, h: 62, t: "Syrup Strategic Fund", sub: ["76.7M SYRUP + $4.9M liquid"], kind: "syrup" },
     { id: "circ", x: 410, y: 548, w: 310, h: 62, t: "Circulating supply", sub: ["1,244.7M total − 76.7M SSF = 1,168.0M"], kind: "syrup" },
-    { id: "q", x: 410, y: 346, w: 310, h: 152, t: "Open question", sub: ["SSF held 76.1M SYRUP in Aug 2025", "and 76.7M today, while about 6M", "SYRUP was bought back in between.", "Bought-back tokens aren't", "accumulating in the SSF.", "Ask Maple on the Oct 13 call."], kind: "warn" },
+    { id: "q", x: 410, y: 346, w: 310, h: 138, t: "Open question", sub: ["SSF held 76.1M SYRUP in Aug 2025", "and 76.7M today, while about 6M", "SYRUP was bought back in between.", "Bought-back tokens aren't", "accumulating in the SSF."], kind: "warn" },
   ],
   edges: [
     { from: "s1", to: "rev", ym: 100 }, { from: "s2", to: "rev", ym: 100 }, { from: "s3", to: "rev", ym: 100 }, { from: "s4", to: "rev", ym: 100 },

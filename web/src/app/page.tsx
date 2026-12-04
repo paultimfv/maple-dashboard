@@ -26,6 +26,9 @@ export default async function Home() {
     syrupPrice(), syrupBuybacks(), mapleModelMonthly(), mapleAumReported(), modelLedger(), mapleRevenueMonthly(), utilization(), earnShare(), stablecoinSupplyGlobal(),
   ]);
   const [mkts, mDaily, venues, byAsset] = await Promise.all([syrupMarkets(), marginDaily(), syrupVenues(), collateralByAsset()]); const mk = last(mkts), md = last(mDaily);
+  // Perp numbers come from a separate CoinGecko call: use the latest day that has them, and only if it is recent.
+  const mkp = [...mkts].reverse().find((r) => r.open_interest_usd != null && Date.now() - new Date(String(r.day)).getTime() < 4 * 864e5);
+  const perpUsd = (k: "open_interest_usd" | "perp_volume_usd") => (mkp ? fmtUsd(n(mkp[k])) : "n/a");
   /* daily snapshots start 16 Nov 2026: until there are two weeks, show today's split (open interest by venue, loans by collateral) */
   const oiH = await syrupMarketHistory("oi_usd"); void venues;
   const oiData = [...oiH.reduce((m, r) => m.set(String(r.day), (m.get(String(r.day)) ?? 0) + n(r.value)), new Map<string, number>())].map(([day, oi]) => ({ day, oi }));
@@ -79,7 +82,7 @@ export default async function Home() {
             <Mini href="/metrics#utilization" where="Key business metrics" label="syrupUSDG lent out" value={fmtPct(n(u?.utilization))} data={util} x="day" y="utilization" />
             <Mini href="/metrics#earn-share" where="Key business metrics" tone="rh" label="syrupUSDG share of Robinhood Earn" value={fmtPct(n(sh?.maple_share_of_earn))} data={share} x="day" y="maple_share_of_earn" />
             <Mini href="/syrup#volume" where="SYRUP" label="SYRUP spot volume, 24h" value={fmtUsd(n(sp?.volume_usd))} data={syrup.slice(-90)} x="day" y="volume_usd" kind="bars" />
-            <Mini href="/syrup#oi" where="SYRUP" label="SYRUP open interest" value={fmtUsd(n(mk?.open_interest_usd))} data={oiData.slice(-365)} x="day" y="oi" />
+            <Mini href="/syrup#oi" where="SYRUP" label="SYRUP open interest" value={perpUsd("open_interest_usd")} data={oiData.slice(-365)} x="day" y="oi" />
             <Mini href="/metrics#margin-calls" where="Key business metrics" label="Loans in margin call" value={`${n(md?.in_call)} of ${n(md?.loans)}`} data={mcData} x={mDaily.length >= 14 ? "day" : "asset"} y={mDaily.length >= 14 ? "in_call" : "principal_usd"} kind="bars" />
             <Mini href="/macro#stablecoins" where="Growth drivers" label="Stablecoins, all chains" value={fmtUsd(n(sg?.supply_usd))} change={yearAgo(stable, "day", "supply_usd")} data={stable} x="day" y="supply_usd" />
           </div>

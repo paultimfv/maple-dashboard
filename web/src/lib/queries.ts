@@ -461,11 +461,11 @@ export async function bsChain() {
     SELECT b.day, b.txns, b.active_accounts, b.new_accounts, b.new_contracts, b.user_ops, b.new_aa_wallets, b.success_rate,
            b.fees_eth, b.fees_eth * p.price_usd AS fees_usd,
            l.l1_eth * p.price_usd AS l1_cost_usd,
-           (b.fees_eth - COALESCE(l.l1_eth, 0)) * p.price_usd AS sequencer_margin_usd
+           (b.fees_eth - l.l1_eth) * p.price_usd AS sequencer_margin_usd
     FROM bs_chain_daily b
     LEFT JOIN eth_price p ON p.day = b.day
     LEFT JOIN (SELECT block_time::date AS day, SUM(fee_eth) AS l1_eth FROM rh_l1_batches GROUP BY 1) l ON l.day = b.day
-    WHERE b.day >= '2026-05-11' AND b.day < CURRENT_DATE ORDER BY b.day`);
+    WHERE b.day >= '2026-05-11' AND b.day < (now() AT TIME ZONE 'UTC')::date ORDER BY b.day`);
   return rows.map(num);
 }
 

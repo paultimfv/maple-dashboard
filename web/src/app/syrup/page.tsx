@@ -18,12 +18,15 @@ export default async function SyrupPage() {
   ]);
   const [holders, staked, mkts, venues] = await Promise.all([syrupHolders(), syrupStaked(), syrupMarkets(), syrupVenues()]);
   const mk = last(mkts);
+  // Perp numbers come from a separate CoinGecko call: use the latest day that has them, and only if it is recent.
+  const mkp = [...mkts].reverse().find((r) => r.open_interest_usd != null && Date.now() - new Date(String(r.day)).getTime() < 4 * 864e5);
+  const perpUsd = (k: "open_interest_usd" | "perp_volume_usd") => (mkp ? fmtUsd(n(mkp[k])) : "n/a");
   const [oiH, pvH, dexH] = await Promise.all([syrupMarketHistory("oi_usd"), syrupMarketHistory("perp_volume_usd"), syrupMarketHistory("dex_liquidity_usd")]);
   const lastDay = (rows: Record<string, unknown>[]) => { const d = String(last(rows)?.day ?? ""); return rows.filter((x) => String(x.day) === d); };
   const sumLast = (rows: Record<string, unknown>[]) => lastDay(rows).reduce((t, x) => t + n(x.value), 0);
   const perpOf = (src: string, k: "oi_usd" | "volume_usd") => venues.filter((x) => x.kind === "perp" && String(x.venue).startsWith(src)).reduce((t, x) => t + n(x[k]), 0);
-  const oiCover = (perpOf("Binance", "oi_usd") + perpOf("OKX", "oi_usd")) / n(mk?.open_interest_usd || 1);
-  const pvCover = ["Binance", "OKX", "Hyperliquid", "Bitget"].reduce((t, v) => t + perpOf(v, "volume_usd"), 0) / n(mk?.perp_volume_usd || 1);
+  const oiCover = (perpOf("Binance", "oi_usd") + perpOf("OKX", "oi_usd")) / n(mkp?.open_interest_usd || 1);
+  const pvCover = ["Binance", "OKX", "Hyperliquid", "Bitget"].reduce((t, v) => t + perpOf(v, "volume_usd"), 0) / n(mkp?.perp_volume_usd || 1);
   const st = last(staked);
   const top = holders.filter((x) => x.token === "SYRUP");
   const byKind = (() => { const m = new Map<string, number>(); for (const h of top) m.set(String(h.kind), (m.get(String(h.kind)) ?? 0) + n(h.balance));
@@ -72,10 +75,10 @@ export default async function SyrupPage() {
   const market: Metric[] = [
     { id: "volume", label: "Spot volume, 24h", value: fmtUsd(n(sp?.volume_usd)), change: (() => { const a = syrup.slice(-395, -335); const v = a.reduce((t, x) => t + n(x.volume_usd), 0) / Math.max(1, a.length); return v ? vol30 / v - 1 : NaN; })(),
       note: `Spot trading across all exchanges, daily, from CoinGecko. 30-day average ${fmtUsd(vol30)}. Change compares 30-day averages a year apart.`, chart: { kind: "bars", data: syrup, x: "day", ys: ["volume_usd"] } },
-    { id: "oi", label: "Open interest, perpetuals", value: fmtUsd(n(mk?.open_interest_usd)),
+    { id: "oi", label: "Open interest, perpetuals", value: perpUsd("open_interest_usd"),
       note: `All venues CoinGecko tracks, today. The chart is Binance and OKX, the two venues that publish open interest history for free (${fmtPct(oiCover)} of today's total); Bybit, Hyperliquid and the rest only from 16 Nov 2026.`,
       chart: { kind: "columns", data: oiH, x: "day", y: "value", group: "source" } },
-    { id: "perp-volume", label: "Perpetuals volume, 24h", value: fmtUsd(n(mk?.perp_volume_usd)),
+    { id: "perp-volume", label: "Perpetuals volume, 24h", value: perpUsd("perp_volume_usd"),
       note: `All venues CoinGecko tracks, today. The chart is daily volume on Binance, OKX, Bitget and Hyperliquid (${fmtPct(pvCover)} of today's total), from each venue's public candles.`,
       chart: { kind: "columns", data: pvH, x: "day", y: "value", group: "source" } },
     { id: "depth", label: "Order book depth, ±2%", value: `${fmtUsd(n(mk?.depth_up_usd))} / ${fmtUsd(n(mk?.depth_down_usd))}`,
@@ -110,9 +113,9 @@ export default async function SyrupPage() {
           <h2 className="blk-t">Markets</h2>
           <Explorer label="Markets" metrics={market} aside={
             <dl className="facts">
-              <div><dt>Spot + perp volume ÷ market cap</dt><dd>{fmtPct((n(sp?.volume_usd) + n(mk?.perp_volume_usd)) / n(sp?.mcap_usd || 1))}</dd></div>
-              <div><dt>Open interest ÷ market cap</dt><dd>{fmtPct(n(mk?.open_interest_usd) / n(sp?.mcap_usd || 1))}</dd></div>
-              <div><dt>Perpetuals ÷ spot volume</dt><dd>{(n(mk?.perp_volume_usd) / n(mk?.spot_volume_usd || 1)).toFixed(1)}×</dd></div>
+              <div><dt>Spot + perp volume ÷ market cap</dt><dd>{fmtPct((n(sp?.volume_usd) + n(mkp?.perp_volume_usd)) / n(sp?.mcap_usd || 1))}</dd></div>
+              <div><dt>Open interest ÷ market cap</dt><dd>{fmtPct(n(mkp?.open_interest_usd) / n(sp?.mcap_usd || 1))}</dd></div>
+              <div><dt>Perpetuals ÷ spot volume</dt><dd>{(n(mkp?.perp_volume_usd) / n(mk?.spot_volume_usd || 1)).toFixed(1)}×</dd></div>
             </dl>} />
           <Panel title="Where SYRUP trades" sub="Today, largest 24h volume first. Spot books, perpetual futures and DEX pools.">
             <Table rows={venues.slice(0, 20).map((x) => ({ ...x, kind: x.kind === "perp" ? "perpetual" : x.kind === "pool" ? "DEX pool" : "spot" }))} cols={[
