@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import { ResponsiveContainer, BarChart, AreaChart, Area, Bar, XAxis, YAxis, Tooltip, CartesianGrid, ReferenceLine } from "recharts";
 import { usePalette } from "@/components/charts";
 import { fmtUsd } from "@/lib/fmt";
-import { YEARS, HIST, ROWS, params, run, type Params, type Col, type Assumptions, type Scenario } from "@/lib/syrup-model";
+import { YEARS, HIST, ROWS, params, run, type Params, type Col, type Assumptions } from "@/lib/syrup-model";
 import { modelActuals } from "@/lib/model-actuals";
 import assumptions from "../../config/syrup-model-assumptions.json";
 
@@ -14,15 +14,10 @@ const usd = (v: number) => (Math.abs(v) >= 1e12 ? `$${(v / 1e12).toFixed(2)}T` :
 const px = (v: number) => `$${v.toFixed(4)}`;
 const tok = (v: number) => `${(v / 1e6).toLocaleString("en-US", { maximumFractionDigits: 1 })}M`;
 const n = (c: Col, r: number) => Number(c[r] ?? 0);
-const BASE = params(A, AS, "base");
+const BASE = params(A, AS);
 const E = run(A, BASE)[HIST - 1];
 const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const longDate = (d: string) => `${Number(d.slice(8, 10))} ${MON[Number(d.slice(5, 7)) - 1]} ${d.slice(0, 4)}`;
-const SCENARIOS: { id: Scenario; name: string; desc: string; p: Params; draft: boolean }[] = (["bear", "base", "bull"] as const).map((id) => ({
-  id, name: id[0].toUpperCase() + id.slice(1), p: params(A, AS, id), draft: !!AS.scenarios[id]?.flag_for_paul,
-  desc: id === "base" ? "The sheet's base case" : AS.scenarios[id]?.tooltip ?? "",
-}));
-const same = (a: Params, b: Params) => JSON.stringify(a) === JSON.stringify(b);
 
 function Slider({ id, label, value, min, max, step, fmt, onChange, hint }: {
   id: string; label: string; value: number; min: number; max: number; step: number; fmt: (v: number) => string; onChange: (v: number) => void; hint?: string;
@@ -40,42 +35,41 @@ function Slider({ id, label, value, min, max, step, fmt, onChange, hint }: {
 }
 
 const FMT = { usd: (v: number) => usd(v), pct: (v: number) => pct(v), tokens: tok, mult: (v: number) => `${v.toFixed(2)}x`, price: px };
-const SECTION: Record<number, string> = { 4: "Growth drivers", 12: "Protocol balances", 32: "Protocol revenue", 38: "Token buybacks", 43: "Token valuation" };
-const BOLD = new Set([35, 40, 43, 48]);
+const SECTION: Record<number, string> = { 4: "Growth drivers", 11: "Protocol balances", 28: "Protocol revenue", 34: "Token buybacks", 38: "Token valuation" };
+const BOLD = new Set([31, 36, 38, 41]);
 
 export default function Model({ livePrice, liveDay }: { livePrice?: number; liveDay?: string }) {
   const [p, setP] = useState<Params>(BASE);
   const set = (k: keyof Params) => (v: number) => setP((x) => ({ ...x, [k]: v }));
-  const setPath = (k: "share12" | "share19") => (v: number) => setP((x) => ({ ...x, [k]: [v, v, v, v] }));
+  const isBase = JSON.stringify(p) === JSON.stringify(BASE);
   const rows = useMemo(() => run(A, p), [p]);
   const end = rows[rows.length - 1];
-  const ref = n(E, 48);
-  const sc = SCENARIOS.find((x) => same(p, x.p));
+  const ref = n(E, 41);
 
   const grid = useMemo(() => {
     const ss = [1e12, 2e12, 3e12, 5e12];
     const ms = [5.3, 9.4, 14, 20];
-    return { ss, ms, cells: ss.map((s) => ms.map((m) => n(run(A, { ...p, stable2030: s, ps: m })[6], 48))) };
+    return { ss, ms, cells: ss.map((s) => ms.map((m) => n(run(A, { ...p, stable2030: s, ps: m })[6], 41))) };
   }, [p]);
 
   const pal = usePalette();
   const tick = { fill: pal.axis, fontSize: 11, fontFamily: "var(--font-num)" };
   const tipStyle = { background: pal.ink, border: 0, borderRadius: 2, fontSize: 12, color: pal.surface };
-  const chart = rows.map((r, i) => ({ year: YEARS[i], revenue: n(r, 35), price: n(r, 48) }));
+  const chart = rows.map((r, i) => ({ year: YEARS[i], revenue: n(r, 31), price: n(r, 41) }));
 
   return (
     <div className="grid gap-8">
       <div className="grid items-end gap-x-10 gap-y-6 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
         <div>
-          <div className="text-[14px] text-ink-2">SYRUP price in 2030, {sc ? `${sc.id} case` : "on these settings"}</div>
-          <div className="mt-2 text-[40px] font-bold leading-none tracking-[-0.03em] text-ink">{px(n(end, 48))}</div>
-          <div className={`mt-2 text-[14px] font-semibold ${n(end, 48) >= ref ? "text-up" : "text-down"}`}>{(n(end, 48) / ref).toFixed(1)}× the 2026 reference price of {px(ref)}</div>
-          {livePrice ? <div className="mt-1 text-[13px] text-muted">{(n(end, 48) / livePrice).toFixed(1)}× the market price of ${livePrice.toFixed(3)} on {liveDay ? longDate(liveDay) : "the latest day"} (CoinGecko)</div> : null}
+          <div className="text-[14px] text-ink-2">SYRUP price in 2030, {isBase ? "sheet defaults" : "on these settings"}</div>
+          <div className="mt-2 text-[40px] font-bold leading-none tracking-[-0.03em] text-ink">{px(n(end, 41))}</div>
+          <div className={`mt-2 text-[14px] font-semibold ${n(end, 41) >= ref ? "text-up" : "text-down"}`}>{(n(end, 41) / ref).toFixed(1)}× the 2026 reference price of {px(ref)}</div>
+          {livePrice ? <div className="mt-1 text-[13px] text-muted">{(n(end, 41) / livePrice).toFixed(1)}× the market price of ${livePrice.toFixed(3)} on {liveDay ? longDate(liveDay) : "the latest day"} (CoinGecko)</div> : null}
         </div>
         <div className="stats grid grid-cols-3">
-          {[["Revenue", usd(n(end, 35)), `vs ${usd(n(E, 35))} in 2026 to ${longDate(A.as_of).replace(/^\d+ /, "").replace(/ \d+$/, "")}`],
-            ["Buybacks", usd(n(end, 40)), `flat ${pct(p.buybackRate, 0)} of revenue`],
-            ["Market cap", usd(n(end, 43)), `${p.ps.toFixed(1)}× revenue, exit multiple`]].map(([l, v, sub]) => (
+          {[["Revenue", usd(n(end, 31)), `vs ${usd(n(E, 31))} in 2026 to ${longDate(A.as_of).replace(/^\d+ /, "").replace(/ \d+$/, "")}`],
+            ["Buybacks", usd(n(end, 36)), p.mip021 ? `MIP-021 tiers, ${pct(n(end, 35), 0)}` : `${pct(p.buybackRate, 0)} of revenue`],
+            ["FDV", usd(n(end, 38)), `${p.ps.toFixed(1)}× revenue`]].map(([l, v, sub]) => (
             <div key={l} className="stat"><div className="stat-l">{l}, 2030</div><div className="stat-v">{v}</div><div className="stat-s">{sub}</div></div>
           ))}
         </div>
@@ -83,35 +77,34 @@ export default function Model({ livePrice, liveDay }: { livePrice?: number; live
 
       <div className="grid gap-6 lg:grid-cols-[340px_1fr]">
         <div className="grid content-start gap-5 self-start rounded-[2px] border-t-2 border-ink bg-surface p-5">
-          <div className="flex flex-wrap gap-2">
-            {SCENARIOS.map((x) => (
-              <button key={x.id} onClick={() => setP(x.p)} title={x.desc}
-                className={`rounded-full border border-ink px-3.5 py-1.5 text-[13px] font-medium text-ink hover:bg-ink hover:text-page ${sc?.id === x.id ? "bg-ink text-page" : ""}`}>
-                {x.name}
-              </button>
-            ))}
+          <div className="flex items-center justify-between">
+            <span className="text-[13px] font-bold tracking-tight text-ink">Market</span>
+            <button onClick={() => setP(BASE)} disabled={isBase} className="rounded-full border border-ink px-3 py-1 text-[12px] font-medium text-ink hover:bg-ink hover:text-page disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-ink">Reset to sheet</button>
           </div>
-          <div className="-mt-2 text-xs text-muted">{sc && sc.id !== "base" ? `${sc.desc} Provisional: Bear and Bull are still being checked.` : "Bear and Bull are provisional."}</div>
-          <div className="border-t border-line pt-4 text-[13px] font-bold tracking-tight text-ink">Market</div>
-          <Slider id="s2030" label="Stablecoins in 2030" value={p.stable2030} min={0.5e12} max={5e12} step={0.1e12} fmt={usd} onChange={set("stable2030")}
-            hint={`2026 ${usd(n(E, 4))} · ${pct(n(rows[3], 5), 1)} a year to get there. Base $2T: the $2T-by-2028 call (Standard Chartered, Bessent) two years later; $3T is upside.`} />
-          <Slider id="ys" label="Yield stablecoins, share of all" value={p.yieldShare} min={0.01} max={0.15} step={0.0005} fmt={(v) => pct(v)} onChange={set("yieldShare")} hint={`2026 ${pct(BASE.yieldShare)}`} />
-          <Slider id="ls" label="Onchain loans, share of stablecoins" value={p.loanShare} min={0.05} max={0.25} step={0.0005} fmt={(v) => pct(v)} onChange={set("loanShare")} hint={`2026 ${pct(BASE.loanShare)}`} />
+
+          <Slider id="s2030" label="Stablecoin supply, 2030" value={p.stable2030} min={0.5e12} max={6e12} step={0.1e12} fmt={usd} onChange={set("stable2030")}
+            hint={`2026 ${usd(n(E, 4))} · ${pct(n(rows[3], 5), 1)} a year to get there`} />
+          <Slider id="ys" label="Yield share of stablecoin supply" value={p.yieldShare} min={0.01} max={0.15} step={0.0005} fmt={(v) => pct(v)} onChange={set("yieldShare")} hint={`2026 ${pct(BASE.yieldShare)}`} />
+          <Slider id="ls" label="Loan share of stablecoin supply" value={p.loanShare} min={0.05} max={0.25} step={0.0005} fmt={(v) => pct(v)} onChange={set("loanShare")} hint={`2026 ${pct(BASE.loanShare)}`} />
           <div className="border-t border-line pt-4 text-[13px] font-bold tracking-tight text-ink">Maple</div>
-          <Slider id="ml" label="Maple share of onchain loans, 2030" value={p.share19[3]} min={0.02} max={0.2} step={0.0005} fmt={(v) => pct(v)} onChange={setPath("share19")} hint={`2026 ${pct(n(E, 19))} · sets the loan book, and so revenue`} />
-          <Slider id="ms" label="Maple share of yield stablecoins, 2030" value={p.share12[3]} min={0.03} max={0.35} step={0.001} fmt={(v) => pct(v)} onChange={setPath("share12")} hint={`2026 ${pct(n(E, 12))} · moves the syrupUSD line only`} />
-          <Slider id="ut" label="Utilization (loans ÷ deposits)" value={p.utilization} min={0.8} max={1} step={0.001} fmt={(v) => pct(v)} onChange={set("utilization")} hint={`2026 ${pct(BASE.utilization)}`} />
-          <Slider id="tr" label="Take rate on average loans" value={p.takeRate} min={0.004} max={0.02} step={0.0001} fmt={(v) => pct(v)} onChange={set("takeRate")} hint={`2026 ${pct(BASE.takeRate)} annualised · 2025 ${pct(n(rows[1], 36))}`} />
-          <Slider id="bb" label="Buyback rate" value={p.buybackRate} min={0} max={0.5} step={0.01} fmt={(v) => pct(v, 0)} onChange={set("buybackRate")} hint={`2026 ${pct(n(E, 39))} actual · MIP-021 tiers would be 30%`} />
+          <Slider id="ms" label="Maple share of yield stables" value={p.share11} min={0.03} max={0.35} step={0.001} fmt={(v) => pct(v)} onChange={set("share11")} hint={`2026 ${pct(n(E, 11))} · sets syrupUSD supply`} />
+          <Slider id="ml" label="Maple share of onchain loans" value={p.share18} min={0.02} max={0.2} step={0.0005} fmt={(v) => pct(v)} onChange={set("share18")} hint={`2026 ${pct(n(E, 18))} · sets the loan book, and so revenue`} />
+          <Slider id="ut" label="Utilization" value={p.utilization} min={0.8} max={1} step={0.001} fmt={(v) => pct(v)} onChange={set("utilization")} hint={`2026 ${pct(BASE.utilization)}`} />
+          <Slider id="tr" label="Take rate on prior-year loan book" value={p.takeRate} min={0.004} max={0.02} step={0.0001} fmt={(v) => pct(v)} onChange={set("takeRate")} hint={`2026 ${pct(n(E, 32))} annualized · 2025 ${pct(n(rows[1], 32))}`} />
+          <Slider id="bb" label="Buyback rate" value={p.buybackRate} min={0} max={0.5} step={0.01} fmt={(v) => pct(v, 0)} onChange={set("buybackRate")} hint={p.mip021 ? "Off while MIP-021 tiers are on" : `2026 ${pct(n(E, 35))} actual`} />
+          <label className="-mt-2 flex items-center gap-2 text-[13px] text-ink-2">
+            <input type="checkbox" checked={p.mip021} onChange={(e) => setP((x) => ({ ...x, mip021: e.target.checked }))} />
+            MIP-021 tiers (10% under $1.5M a month, 20% to $2M, 30% above)
+          </label>
           <div className="border-t border-line pt-4 text-[13px] font-bold tracking-tight text-ink">Valuation</div>
-          <Slider id="ps" label="P/S exit multiple (market cap ÷ revenue)" value={p.ps} min={3} max={40} step={0.1} fmt={(v) => `${v.toFixed(1)}x`} onChange={set("ps")} hint={`2026 ${n(E, 47).toFixed(1)}x · 2025 ${n(rows[1], 47).toFixed(1)}x`} />
-          <Slider id="sup" label="Circulating supply" value={p.circ} min={1e9} max={1.3e9} step={1e6} fmt={(v) => `${(v / 1e6).toFixed(0)}M`} onChange={set("circ")} hint={`${longDate(A.as_of)} ${tok(n(E, 46))} · total supply ${tok(n(E, 45))}, not used for price`} />
+          <Slider id="ps" label="P/S multiple (FDV ÷ revenue)" value={p.ps} min={3} max={40} step={0.1} fmt={(v) => `${v.toFixed(1)}x`} onChange={set("ps")} hint={`2026 ${n(E, 40).toFixed(1)}x · 2025 ${n(rows[1], 40).toFixed(1)}x`} />
+          <Slider id="sup" label="Circulating supply" value={p.circ} min={1e9} max={1.5e9} step={1e6} fmt={(v) => `${(v / 1e6).toFixed(0)}M`} onChange={set("circ")} hint={`2026 ${tok(n(E, 39))}`} />
         </div>
 
         <div className="grid content-start gap-6">
           <div className="grid gap-4 md:grid-cols-[1.4fr_1fr]">
             <div className="fig">
-              <div className="fig-t mb-3 block">Total revenue <span className="font-normal text-muted">· pools + other</span></div>
+              <div className="fig-t mb-3 block">Total revenue <span className="font-normal text-muted">· pool + OTC</span></div>
               <div className="h-64">
                 <ResponsiveContainer>
                   <BarChart data={chart}>
@@ -180,7 +173,7 @@ export default function Model({ livePrice, liveDay }: { livePrice?: number; live
             ])}
           </tbody>
         </table>
-        <p className="mt-3 text-xs text-muted">2024–2026 are actuals (2026 through {longDate(A.as_of)}). Forecast: stablecoins compound at a constant rate to the 2030 setting; yield stablecoins and onchain loans hold their 2026 shares; the loan book is Maple&apos;s share of onchain loans (6.40% from 2027); loans = loan book × utilization; revenue = take rate (2026, annualised) × average of the year&apos;s opening and closing loans, split pool/other as in 2026; buybacks a flat 20% of revenue; market cap = revenue × P/S; price = market cap ÷ circulating supply, held flat at {tok(n(E, 46))}. Buybacks don&apos;t retire supply. The same engine as the model sheet; inputs at /api/actuals.csv, assumptions at /api/assumptions.json, output at /api/forecast.csv. Not investment advice.</p>
+        <p className="mt-3 text-xs text-muted">2024–2026 are actuals (2026 through {longDate(A.as_of)}). Forecast: stablecoins grow at a constant rate to the 2030 setting; yield stablecoins and onchain loans are fixed shares of supply; syrupUSD = yield stables × Maple&apos;s share; loan book = onchain loans × Maple&apos;s share; loans = loan book × utilization; collateral, AUM and each pool keep their 2026 proportions; pool revenue = prior year&apos;s loan book × take rate, with syrupUSD (part of pool) and OTC revenue in their 2026 proportions; buybacks = revenue × buyback rate; FDV = revenue × P/S; price = FDV ÷ circulating supply. Output at /api/forecast.csv. Not investment advice.</p>
       </div>
     </div>
   );

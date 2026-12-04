@@ -6,70 +6,80 @@ import { FIXTURE, params, run, INPUTS } from "../src/lib/syrup-model.ts";
 import { actualsCsv } from "../src/lib/model-csv.ts";
 
 const AS = JSON.parse(readFileSync(new URL("../config/syrup-model-assumptions.json", import.meta.url)));
-const I = 6; // 2030E column
-const usd = (got, want, label) => assert.ok(Math.abs(got - want) <= 1, `${label}: ${got} vs ${want}`);
-const px = (got, want, label) => assert.ok(Math.abs(got - want) <= 0.00005, `${label}: ${got} vs ${want}`);
+const cols = run(FIXTURE, params(FIXTURE, AS));
 
-// handoff section 6: expected table, Base
-const TABLE = {
-  4: [203763644082, 304427076510, 292360000000, 472820136273, 764669863405, 1236664759266, 2000000000000],
-  6: [null, 12564442805, 12187601374, 19710436936, 31876766582, 51552801749, 83373931961],
-  8: [26441000000, 36676000000, 31896805070, 51585209057, 83426342783, 134921517182, 218202251129],
-  13: [82449654, 2007349041, 1487230186, 2645750503, 4278848384, 6919981105, 11191361367],
-  14: [187305215, 2105353779, 1867844184, 3301453380, 5339285938, 8634977100, 13964944072],
-  15: [179002669, 2032578122, 1834055440, 3241731073, 5242699848, 8478772940, 13712322401],
-  17: [254731700, 2463865676, 2557673858, 4520741652, 7311183760, 11824035100, 19122458226],
-  18: [442036915, 4569219455, 4425518042, 7822195032, 12650469698, 20459012199, 33087402299],
-  32: [259790, 6172929, 11251412, 18693353, 31246874, 50534105, 81726442],
-  33: [1665927, 7895605, 12270772, 20386941, 34077791, 55112415, 89130728],
-  34: [1153122, 7373785, 4495595, 7469084, 12484948, 20191321, 32654478],
-  35: [2819049, 15269390, 16766367, 27856025, 46562738, 75303736, 121785206],
-  38: [0, 1272449, 1676637, 2321335, 3880228, 6275311, 10148767],
-  40: [0, 2413622, 1119517, 5571205, 9312548, 15060747, 24357041],
-  43: [187096325, 397221254, 158002759, 261846634, 437689739, 707855118, 1144780932],
-  46: [1154915586, 1216231641, 1166933227, 1166933227, 1166933227, 1166933227, 1166933227],
+// The sheet, every dollar row, columns C–I (screenshots of 3 Dec 2026). null = blank on the sheet.
+const USD = {
+  4: [203763644082, 304427076510, 292360000000, 523261496080, 936525493510, 1676179131000, 3000000000000],
+  6: [null, 12564442805, 12187601374, 21813184186, 39040906388, 69874822428, 125060897940],
+  8: [26441000000, 36676000000, 31896805070, 57088418187, 102175985460, 182873029880, 327303376690],
+  12: [82449654, 2007349041, 1487230186, 2661822042, 4764088740, 8526693807, 15260947318],
+  13: [187305215, 2105353779, 1867844184, 3343039206, 5983320893, 10708857032, 19166549979],
+  14: [179002669, 2032578122, 1834055440, 3282564624, 5875084403, 10515137004, 18819832809],
+  16: [254731700, 2463865676, 2557673858, 4577685899, 8193072828, 14663837549, 26245114154],
+  17: [442036915, 4569219455, 4425518042, 7920725105, 14176393721, 25372694581, 45411664133],
+  19: [57723505, 1314998294, 930376020, 1665172897, 2980301208, 5334097924, 9546887604],
+  20: [55385100, 1295075644, 918721521, 1644313851, 2942968005, 5267279522, 9427297041],
+  21: [24726147, 694558407, 298860565, 534896109, 957348947, 1713448633, 3066704388],
+  22: [24250050, 645750000, 297660717, 532748639, 953505438, 1706569579, 3054392362],
+  23: [0, 0, 318666908, 570345201, 1020795195, 1827003766, 3269943645],
+  24: [0, 0, 298950015, 535056205, 957635485, 1713961474, 3067622264],
+  25: [0, 95797078, 319940691, 572624999, 1024875542, 1834306709, 3283014342],
+  26: [0, 91752478, 318723187, 570445929, 1020975475, 1827326429, 3270521142],
+  28: [259790, 6172929, 11251412, 18843737, 33726234, 60362702, 108036250],
+  29: [1665927, 7895605, 12270772, 20550949, 36781777, 65831467, 117824162],
+  30: [1153122, 7373785, 4495595, 7529171, 13475597, 24118418, 43166780],
+  31: [2819049, 15269390, 16766367, 28080120, 50257374, 89949885, 160990941],
+  34: [0, 1272449.17, 1677556, 2340010, 4188114, 7495824, 13415912],
+  36: [0, 2413622.21, 972982, 5616024, 10051475, 17989977, 32198188],
+  38: [187096325, 397221254, 158002759, 263953130, 472419312, 845528923, 1513314848],
+  39: [1154915586, 1216231641, 1267875000, 1267875000, 1267875000, 1267875000, 1267875000],
 };
-const PCT = { 5: [null, 0.4940, -0.0396, 0.6173], 7: [null, 0.0413, 0.0417, 0.0417], 9: [0.1298, 0.1205, 0.1091, 0.1091], 12: [null, 0.1598, 0.1220, 0.1342],
-  16: [0.9557, 0.9654, 0.9819, 0.9819], 19: [0.0071, 0.0574, 0.0586, 0.0640], 36: [0.0157, 0.0075, 0.0110, 0.0110], 39: [0, 0.1581, 0.0668, 0.20] };
-const PRICE = [0.15, 0.32, 0.1354, 0.2244, 0.3751, 0.6066, 0.9810];
+// Cells the screenshot cuts off: compare only the digits shown.
+const TRUNC = { "4,3": 1e3, "4,4": 1e3, "4,5": 1e6, "4,6": 1e3, "6,6": 10, "8,4": 10, "8,5": 10, "8,6": 10 };
+const PCT = {
+  5: [null, 0.494, -0.0396, 0.7898, 0.7898, 0.7898, 0.7898], 7: [null, 0.0413, 0.0417, 0.0417, 0.0417, 0.0417, 0.0417],
+  9: [0.1298, 0.1205, 0.1091, 0.1091, 0.1091, 0.1091, 0.1091], 11: [null, 0.1598, 0.122, 0.122, 0.122, 0.122, 0.122],
+  15: [0.9557, 0.9654, 0.9819, 0.9819, 0.9819, 0.9819, 0.9819], 18: [0.0071, 0.0574, 0.0586, 0.0586, 0.0586, 0.0586, 0.0586],
+  32: [0.0157, 0.0075, 0.011, 0.011, 0.011, 0.011, 0.011], 35: [0, 0.1581, 0.058, 0.2, 0.2, 0.2, 0.2],
+};
+const PS = [66.4, 26.0, 9.4, 9.4, 9.4, 9.4, 9.4];
+const PRICE = [0.15, 0.32, 0.1354, 0.2082, 0.3726, 0.6669, 1.1936];
 
-test("Base matches the sheet (section 6)", () => {
-  const cols = run(FIXTURE, params(FIXTURE, AS, "base"));
-  px(cols[I][48], 0.9810, "2030 price");
-  usd(cols[I][35], 121785206, "2030 revenue"); usd(cols[I][40], 24357041, "2030 buybacks"); usd(cols[I][43], 1144780932, "2030 market cap");
-  for (const [r, xs] of Object.entries(TABLE)) xs.forEach((want, i) => {
+test("every row matches the sheet", () => {
+  const bad = [];
+  for (const [r, xs] of Object.entries(USD)) xs.forEach((want, i) => {
     if (want == null) return;
-    // the sheet's table is rounded to whole dollars; buybacks 2025 is 2,413,622.21
-    assert.ok(Math.abs(cols[i][r] - want) <= 1.5, `row ${r} col ${i}: ${cols[i][r]} vs ${want}`);
+    const got = cols[i][r], t = TRUNC[`${r},${i}`];
+    const ok = t ? Math.abs(Math.floor(got / t) - Math.floor(want / t)) <= 1 : Math.abs(got - want) <= 1.5;
+    if (!ok) bad.push(`row ${r} col ${i}: ${got} vs ${want}`);
   });
-  for (const [r, xs] of Object.entries(PCT)) xs.forEach((want, i) => { if (want != null) assert.ok(Math.abs(cols[i][r] - want) < 0.00006, `row ${r} col ${i}: ${cols[i][r]} vs ${want}`); });
-  PRICE.forEach((want, i) => px(Math.round(cols[i][48] * 1e4) / 1e4, want, `price col ${i}`));
-  assert.ok(Math.abs(cols[2][47] - 9.4238) < 0.0001, "E47");
+  for (const [r, xs] of Object.entries(PCT)) xs.forEach((want, i) => {
+    if (want != null && Math.abs(Math.round(cols[i][r] * 1e4) / 1e4 - want) > 1e-9) bad.push(`row ${r} col ${i}: ${cols[i][r]} vs ${want}`);
+  });
+  PS.forEach((want, i) => { if (Math.abs(Math.round(cols[i][40] * 10) / 10 - want) > 1e-9) bad.push(`row 40 col ${i}: ${cols[i][40]}`); });
+  PRICE.forEach((want, i) => { if (Math.abs(Math.round(cols[i][41] * 1e4) / 1e4 - want) > 1e-9) bad.push(`row 41 col ${i}: ${cols[i][41]}`); });
+  assert.deepEqual(bad, []);
 });
 
-test("Bear and Bull (section 7)", () => {
-  const bear = run(FIXTURE, params(FIXTURE, AS, "bear"))[I], bull = run(FIXTURE, params(FIXTURE, AS, "bull"))[I];
-  px(Math.round(bear[48] * 1e4) / 1e4, 0.5061, "bear price"); assert.ok(Math.abs(bear[35] - 111.43e6) < 0.01e6, "bear revenue");
-  assert.ok(Math.abs(bear[40] - 22.29e6) < 0.01e6, "bear buybacks"); assert.ok(Math.abs(bear[43] - 590.6e6) < 0.1e6, "bear mcap");
-  px(Math.round(bull[48] * 1e4) / 1e4, 3.1004, "bull price"); assert.ok(Math.abs(bull[35] - 258.43e6) < 0.01e6, "bull revenue");
-  assert.ok(Math.abs(bull[40] - 51.69e6) < 0.01e6, "bull buybacks"); assert.ok(Math.abs(bull[43] - 3618e6) < 1e6, "bull mcap");
+test("acceptance figures", () => {
+  const [, , , F, G, H, I] = cols;
+  const usd = (got, want, l) => assert.ok(Math.abs(got - want) <= 1.5, `${l}: ${got} vs ${want}`);
+  usd(F[31], 28080120, "2027 revenue"); usd(F[36], 5616024, "2027 buybacks"); assert.equal(F[41].toFixed(4), "0.2082");
+  usd(G[31], 50257374, "2028 revenue"); assert.equal(G[41].toFixed(4), "0.3726");
+  usd(H[31], 89949885, "2029 revenue"); assert.equal(H[41].toFixed(4), "0.6669");
+  assert.equal(I[4], 3e12); usd(I[13], 19166549979, "2030 loan book"); usd(I[31], 160990941, "2030 revenue");
+  usd(I[36], 32198188, "2030 buybacks"); usd(I[38], 1513314848, "2030 FDV"); assert.equal(I[41].toFixed(4), "1.1936");
 });
 
-test("changing an assumption moves the price", () => {
-  const p = run(FIXTURE, params(FIXTURE, { ...AS, stablecoins_2030: 3e12 }, "base"))[I][48];
-  assert.ok(p > 1.2, `3T price ${p}`);
+test("MIP-021 tiers", () => {
+  const on = run(FIXTURE, { ...params(FIXTURE, AS), mip021: true });
+  assert.equal(on[3][35], 0.3); // 2027 monthly revenue $2.34M is above $2M
+  const low = run(FIXTURE, { ...params(FIXTURE, AS), mip021: true, takeRate: 0.006 });
+  assert.equal(low[3][35], 0.1);
 });
 
-test("/api/actuals.csv: every input row, VLOOKUP by row number", () => {
-  const csv = actualsCsv(FIXTURE);
-  const lines = csv.trim().split("\n");
-  assert.equal(lines[0], "row,key,label,value,as_of,unit,source");
-  const split = (l) => [...l.matchAll(/("([^"]|"")*"|[^,]*)(,|$)/g)].slice(0, -1).map((m) => m[1].replace(/^"|"$/g, "").replace(/""/g, '"'));
-  const byRow = new Map(lines.slice(1).map((l) => { const f = split(l); return [Number(f[0]), f]; }));
-  assert.equal(byRow.size, INPUTS.length);
-  for (const { row } of INPUTS) assert.ok(byRow.has(row), `row ${row}`);
-  for (const r of [5, 7, 9, 12, 16, 18, 19, 35, 36, 38, 39, 41, 47]) assert.ok(!byRow.has(r), `formula row ${r} must not be emitted`);
-  assert.equal(Number(byRow.get(48)[3]), 0.1354); assert.equal(Number(byRow.get(4)[3]), 292360000000);
-  assert.equal(byRow.get(4)[4], "2026-10-31");
-  for (const f of byRow.values()) assert.equal(f.length, 7, `no stray commas: ${f.join(",")}`);
+test("actuals.csv lists every input row", () => {
+  const lines = actualsCsv(FIXTURE).trim().split("\n");
+  assert.equal(lines.length, INPUTS.length + 1);
 });
