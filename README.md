@@ -2,7 +2,7 @@
 
 Maple Finance dashboard reading the Postgres tables built by [maple-pipeline](https://github.com/paultimfv/maple-pipeline).
 
-Live: https://maple-robinhood.vercel.app
+Live: https://maple.paultimofeev.com
 
 ## Pages
 
