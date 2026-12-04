@@ -455,7 +455,7 @@ export async function earnRwaShare() {
 
 
 // ---- Raw chain data: Blockscout stats-service + canonical bridge (no DeFiLlama) ----
-// daily activity; today excluded (partial day)
+// daily activity; today and yesterday excluded (Blockscout fills a day in over the next day)
 export async function bsChain() {
   const rows = await q(`
     SELECT b.day, b.txns, b.active_accounts, b.new_accounts, b.new_contracts, b.user_ops, b.new_aa_wallets, b.success_rate,
@@ -465,7 +465,7 @@ export async function bsChain() {
     FROM bs_chain_daily b
     LEFT JOIN eth_price p ON p.day = b.day
     LEFT JOIN (SELECT block_time::date AS day, SUM(fee_eth) AS l1_eth FROM rh_l1_batches GROUP BY 1) l ON l.day = b.day
-    WHERE b.day >= '2026-05-11' AND b.day < (now() AT TIME ZONE 'UTC')::date ORDER BY b.day`);
+    WHERE b.day >= '2026-05-11' AND b.day < (now() AT TIME ZONE 'UTC')::date - 1 ORDER BY b.day`);
   return rows.map(num);
 }
 
